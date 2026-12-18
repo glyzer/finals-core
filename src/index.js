@@ -6,6 +6,7 @@ export {
   ROUNDS_FOUR,
   ROUNDS_FOURQC,
   ROUNDS_THREE,
+  ROUNDS_THREEQC,
   ROUNDS_SIX,
   ROUNDS_NINE,
   ROUNDS_TWELVE,
@@ -13,6 +14,7 @@ export {
   finalRound,
   drawRound1,
   validateResult,
+  seriesStandings,
   nextRound,
   champion,
 } from './ladder.js';

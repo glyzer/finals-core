@@ -5,12 +5,13 @@ const DELTAS = {
   four: [3, 2, 1],
   fourqc: [3, 2, 1],
   three: [2, 1, 0],
+  threeqc: [2, 1, 0],
   six: [3, 2, 1],
   eight: [3, 2, 1],
   twelve: [4, 3, 2],
 };
 const OTHER = -2;
-const OTHER_BY_FORMAT = { three: -1 };
+const OTHER_BY_FORMAT = { three: -1, threeqc: -1 };
 const SEMIFINAL_ROUND = { six: 3, eight: 3, nine: 4, twelve: 5 };
 
 // One non-stacking ranking delta per team of a finished season.

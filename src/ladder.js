@@ -1,5 +1,5 @@
 const TEAMS_PER_SEASON = 8;
-const CAPACITY = { twelve: 12, nine: 9, eight: 8, six: 6, four: 4, fourqc: 4, three: 3 };
+const CAPACITY = { twelve: 12, nine: 9, eight: 8, six: 6, four: 4, fourqc: 4, three: 3, threeqc: 3 };
 
 const ROUNDS_EIGHT = {
   1: { name: 'Round 1', format: 'cashout', advance: 1 },
@@ -26,6 +26,13 @@ const ROUNDS_THREE = {
   2: { name: 'HEAD2HEAD', format: 'quickcash', advance: 1 },
   3: { name: 'Final (Best of 3)', format: 'final', advance: 1 },
 };
+// 3-team Quick Cash series: three Quick Cashes score 2/1/0 points; the top two play a best-of-three final.
+const ROUNDS_THREEQC = {
+  1: { name: 'Quick Cash Series', format: 'quickcash', advance: 3 },
+  2: { name: 'Final (Best of 3)', format: 'final', advance: 1 },
+};
+const SERIES_GAMES = 3;
+const SERIES_POINTS = [2, 1, 0];
 const ROUNDS_SIX = {
   1: { name: 'Opening Quick Cash', format: 'quickcash', advance: 1 },
   2: { name: 'Losers Cashout', format: 'cashout', advance: 2 },
@@ -49,8 +56,8 @@ const ROUNDS_TWELVE = {
   5: { name: 'Semifinal', format: 'cashout', advance: 2 },
   6: { name: 'Final (Best of 3)', format: 'final', advance: 1 },
 };
-const roundsFor = (format) => ({ four: ROUNDS_FOUR, fourqc: ROUNDS_FOURQC, three: ROUNDS_THREE, six: ROUNDS_SIX, nine: ROUNDS_NINE, twelve: ROUNDS_TWELVE }[format] || ROUNDS_EIGHT);
-const finalRound = (format) => ({ four: 3, fourqc: 3, three: 3, nine: 5, twelve: 6 }[format] || 4);
+const roundsFor = (format) => ({ four: ROUNDS_FOUR, fourqc: ROUNDS_FOURQC, three: ROUNDS_THREE, threeqc: ROUNDS_THREEQC, six: ROUNDS_SIX, nine: ROUNDS_NINE, twelve: ROUNDS_TWELVE }[format] || ROUNDS_EIGHT);
+const finalRound = (format) => ({ four: 3, fourqc: 3, three: 3, threeqc: 2, nine: 5, twelve: 6 }[format] || 4);
 
 function shuffle(items, rng = Math.random) {
   const a = items.slice();
@@ -80,7 +87,7 @@ function drawRound1(teamIds, rng, format = 'eight') {
   if (teamIds.length !== CAPACITY[format]) {
     throw new Error(`Exactly ${CAPACITY[format]} teams are required`);
   }
-  return split(shuffle(teamIds, rng), format === 'six' || format === 'nine' || format === 'three' ? 3 : 4);
+  return split(shuffle(teamIds, rng), format === 'six' || format === 'nine' || format === 'three' || format === 'threeqc' ? 3 : 4);
 }
 
 /**
@@ -160,6 +167,56 @@ function nextRoundThree(matches) {
   return null;
 }
 
+/**
+ * Standings of a `threeqc` Quick Cash series (round 1). The first three games
+ * score 2/1/0 points. A tie at the 2nd/3rd boundary goes to whichever team
+ * finished ahead of the other in more games; a three-way tie (always cyclic)
+ * needs a fourth game, whose top two qualify.
+ */
+function seriesStandings(matches) {
+  const series = matches.filter((m) => m.round === 1);
+  const teams = series.length ? series[0].teams.slice() : [];
+  const games = series.filter((m) => m.result).map((m) => m.result);
+  const scored = games.slice(0, SERIES_GAMES);
+  const points = new Map(teams.map((t) => [t, 0]));
+  const wins = new Map(teams.map((t) => [t, 0]));
+  for (const result of scored) {
+    result.forEach((t, i) => points.set(t, points.get(t) + (SERIES_POINTS[i] || 0)));
+    wins.set(result[0], wins.get(result[0]) + 1);
+  }
+  const ahead = (a, b) => scored.filter((r) => r.indexOf(a) < r.indexOf(b)).length;
+  const tiebreak = games[SERIES_GAMES];
+  const order = teams.slice().sort((a, b) => {
+    const diff = points.get(b) - points.get(a);
+    if (diff) return diff;
+    if (tiebreak) return tiebreak.indexOf(a) - tiebreak.indexOf(b);
+    return ahead(b, a) - ahead(a, b);
+  });
+  const table = order.map((team) => ({ team, points: points.get(team), wins: wins.get(team) }));
+  let qualified = null;
+  let needsTiebreak = false;
+  if (scored.length === SERIES_GAMES) {
+    const [p0, p1, p2] = table.map((r) => r.points);
+    if (p0 === p1 && p1 === p2 && !tiebreak) needsTiebreak = true;
+    else qualified = order.slice(0, 2);
+  }
+  return { table, qualified, needsTiebreak };
+}
+
+function nextRoundThreeQc(matches) {
+  const maxRound = Math.max(0, ...matches.map((m) => m.round));
+  if (maxRound === 0) return null;
+  const current = matches.filter((m) => m.round === maxRound);
+  if (current.some((m) => !m.result)) return null;
+  if (maxRound === 1) {
+    const { qualified } = seriesStandings(matches);
+    if (qualified) return { round: 2, groups: [qualified] };
+    return { round: 1, groups: [current[0].teams] };
+  }
+  if (seriesWinner(current) === undefined && current.length < 3) return { round: 2, groups: [current[0].teams] };
+  return null;
+}
+
 function nextRoundSix(matches) {
   const maxRound = Math.max(0, ...matches.map((m) => m.round));
   if (maxRound === 0) return null;
@@ -232,6 +289,7 @@ function nextRound(matches, rng, format = 'eight') {
   if (format === 'four') return nextRoundFour(matches);
   if (format === 'fourqc') return nextRoundFourQc(matches);
   if (format === 'three') return nextRoundThree(matches);
+  if (format === 'threeqc') return nextRoundThreeQc(matches);
   if (format === 'six') return nextRoundSix(matches);
   if (format === 'nine') return nextRoundNine(matches, rng);
   const rounds = new Set(matches.map((m) => m.round));
@@ -274,6 +332,7 @@ export {
   ROUNDS_FOUR,
   ROUNDS_FOURQC,
   ROUNDS_THREE,
+  ROUNDS_THREEQC,
   ROUNDS_SIX,
   ROUNDS_NINE,
   ROUNDS_TWELVE,
@@ -282,6 +341,7 @@ export {
   shuffle,
   drawRound1,
   validateResult,
+  seriesStandings,
   nextRound,
   champion,
 };

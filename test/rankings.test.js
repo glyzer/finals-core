@@ -24,6 +24,12 @@ test('three: no tier, others get -1', () => {
   assert.deepStrictEqual(rankingDeltas(matches, [1, 2, 3], 'three'), { 1: 1, 2: 2, 3: -1 });
 });
 
+test('threeqc: champion +2, finalist +1, third -1', () => {
+  const matches = [m(1, [1, 2, 3], [1, 2, 3]), m(1, [1, 2, 3], [2, 1, 3]), m(1, [1, 2, 3], [1, 3, 2]),
+    m(2, [1, 2], [2]), m(2, [1, 2], [2])];
+  assert.deepStrictEqual(rankingDeltas(matches, [1, 2, 3], 'threeqc'), { 1: 1, 2: 2, 3: -1 });
+});
+
 test('fourqc: every round 2 team is in the tier', () => {
   const matches = [m(1, [1, 2, 3, 4], [1]), m(2, [2, 3, 4], [3]), m(3, [1, 3], [1]), m(3, [1, 3], [1])];
   assert.deepStrictEqual(rankingDeltas(matches, [1, 2, 3, 4], 'fourqc'), { 1: 3, 2: 1, 3: 2, 4: 1 });

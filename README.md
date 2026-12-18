@@ -14,12 +14,14 @@ Released as git tags; pin one:
 
 | Import | Exports |
 |---|---|
-| `finals-core/ladder` | `CAPACITY`, `ROUNDS_*`, `roundsFor`, `finalRound`, `shuffle`, `drawRound1`, `validateResult`, `nextRound`, `champion` |
+| `finals-core/ladder` | `CAPACITY`, `ROUNDS_*`, `roundsFor`, `finalRound`, `shuffle`, `drawRound1`, `validateResult`, `nextRound`, `champion`, `seriesStandings` |
 | `finals-core/rankings` | `rankingDeltas`, `clamp` |
 | `finals-core/teambuilder` | `buildTeams` |
 | `finals-core` | everything above except `shuffle` |
 
-Formats: `eight` (default), `four`, `fourqc`, `three`, `six`, `nine`, `twelve`. A match is `{ round, teams, result }`, where `result` lists team ids from 1st place down, or is `null` while unplayed. Functions that draw take an optional `rng` (`() => number`, defaults to `Math.random`).
+Formats: `eight` (default), `four`, `fourqc`, `three`, `threeqc`, `six`, `nine`, `twelve`. A match is `{ round, teams, result }`, where `result` lists team ids from 1st place down, or is `null` while unplayed. Functions that draw take an optional `rng` (`() => number`, defaults to `Math.random`).
+
+`threeqc`: the three teams play a Quick Cash series (round 1, three placements per game, 2/1/0 points over three games); the top two play the best-of-three final (round 2). A tie for 2nd goes to whichever team finished ahead of the other in more games; a three-way tie adds a fourth game whose top two qualify. `seriesStandings(matches)` returns `{ table, qualified, needsTiebreak }`.
 
 ```js
 import { drawRound1, nextRound, champion } from 'finals-core/ladder';

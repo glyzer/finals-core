@@ -254,3 +254,67 @@ test('twelve-team validateResult needs three placements in round 3', () => {
   assert.deepStrictEqual(L.validateResult(m, [3, 1, 2], 'twelve'), [3, 1, 2]);
   assert.throws(() => L.validateResult(m, [3, 1], 'twelve'));
 });
+test('threeqc: quick cash series, top two by points to best-of-three final', () => {
+  const [g] = L.drawRound1([1, 2, 3], undefined, 'threeqc');
+  assert.deepStrictEqual(g.slice().sort(), [1, 2, 3]);
+  const [a, b, c] = g;
+  const matches = [{ round: 1, teams: g, result: null }];
+  assert.strictEqual(L.nextRound(matches, undefined, 'threeqc'), null);
+  assert.throws(() => L.validateResult(matches[0], [a], 'threeqc'));
+  assert.deepStrictEqual(L.validateResult(matches[0], [a, b, c], 'threeqc'), [a, b, c]);
+  matches[0].result = [a, b, c];
+  assert.deepStrictEqual(L.nextRound(matches, undefined, 'threeqc'), { round: 1, groups: [g] });
+  matches.push({ round: 1, teams: g, result: [b, a, c] });
+  assert.deepStrictEqual(L.nextRound(matches, undefined, 'threeqc'), { round: 1, groups: [g] });
+  assert.strictEqual(L.seriesStandings(matches).qualified, null);
+  matches.push({ round: 1, teams: g, result: [a, c, b] });
+  // a 5, b 3, c 1
+  const s = L.seriesStandings(matches);
+  assert.deepStrictEqual(s.table, [{ team: a, points: 5, wins: 2 }, { team: b, points: 3, wins: 1 }, { team: c, points: 1, wins: 0 }]);
+  assert.deepStrictEqual(s.qualified, [a, b]);
+  const fin = L.nextRound(matches, undefined, 'threeqc');
+  assert.deepStrictEqual(fin, { round: 2, groups: [[a, b]] });
+  matches.push({ round: 2, teams: [a, b], result: [b] });
+  assert.deepStrictEqual(L.nextRound(matches, undefined, 'threeqc'), { round: 2, groups: [[a, b]] });
+  matches.push({ round: 2, teams: [a, b], result: [b] });
+  assert.strictEqual(L.nextRound(matches, undefined, 'threeqc'), null);
+  assert.strictEqual(L.champion(matches, 'threeqc'), b);
+  assert.strictEqual(L.finalRound('threeqc'), 2);
+});
+
+const series = (...results) => results.map((result) => ({ round: 1, teams: [1, 2, 3], result }));
+
+test('threeqc: a tie for first sends both to the final', () => {
+  // 1: 2+1+1 = 4, 2: 0+2+2 = 4, 3: 1+0+0 = 1
+  const ms = series([1, 3, 2], [2, 1, 3], [2, 1, 3]);
+  const s = L.seriesStandings(ms);
+  assert.deepStrictEqual(s.table.map((r) => r.points), [4, 4, 1]);
+  assert.deepStrictEqual(s.qualified.slice().sort(), [1, 2]);
+  assert.strictEqual(L.nextRound(ms, undefined, 'threeqc').round, 2);
+});
+
+test('threeqc: a tie for second goes to head-to-head finishes', () => {
+  // 1: 5, 2: 1+1+0 = 2, 3: 0+0+2 = 2; 2 finished ahead of 3 in two of three games (3 has more wins)
+  const ms = series([1, 2, 3], [1, 2, 3], [3, 1, 2]);
+  const s = L.seriesStandings(ms);
+  assert.deepStrictEqual(s.table, [{ team: 1, points: 5, wins: 2 }, { team: 2, points: 2, wins: 0 }, { team: 3, points: 2, wins: 1 }]);
+  assert.deepStrictEqual(s.qualified, [1, 2]);
+  assert.strictEqual(s.needsTiebreak, false);
+  assert.deepStrictEqual(L.nextRound(ms, undefined, 'threeqc'), { round: 2, groups: [[1, 2]] });
+});
+
+test('threeqc: a three-way tie adds a fourth game whose top two qualify', () => {
+  const ms = series([1, 2, 3], [2, 3, 1], [3, 1, 2]);
+  const s = L.seriesStandings(ms);
+  assert.deepStrictEqual(s.table.map((r) => r.points), [3, 3, 3]);
+  assert.strictEqual(s.qualified, null);
+  assert.strictEqual(s.needsTiebreak, true);
+  assert.deepStrictEqual(L.nextRound(ms, undefined, 'threeqc'), { round: 1, groups: [[1, 2, 3]] });
+  ms.push({ round: 1, teams: [1, 2, 3], result: null });
+  assert.strictEqual(L.nextRound(ms, undefined, 'threeqc'), null);
+  ms[3].result = [3, 2, 1];
+  const after = L.seriesStandings(ms);
+  assert.deepStrictEqual(after.table.map((r) => [r.team, r.points]), [[3, 3], [2, 3], [1, 3]]);
+  assert.deepStrictEqual(after.qualified, [3, 2]);
+  assert.deepStrictEqual(L.nextRound(ms, undefined, 'threeqc'), { round: 2, groups: [[3, 2]] });
+});

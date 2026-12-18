@@ -1,5 +1,5 @@
 /** Season format; unknown values fall back to `'eight'`. */
-export type Format = 'eight' | 'four' | 'fourqc' | 'three' | 'six' | 'nine' | 'twelve';
+export type Format = 'eight' | 'four' | 'fourqc' | 'three' | 'threeqc' | 'six' | 'nine' | 'twelve';
 export type TeamId = number;
 export type Rng = () => number;
 
@@ -30,6 +30,7 @@ export const ROUNDS_EIGHT: Rounds;
 export const ROUNDS_FOUR: Rounds;
 export const ROUNDS_FOURQC: Rounds;
 export const ROUNDS_THREE: Rounds;
+export const ROUNDS_THREEQC: Rounds;
 export const ROUNDS_SIX: Rounds;
 export const ROUNDS_NINE: Rounds;
 export const ROUNDS_TWELVE: Rounds;
@@ -43,4 +44,20 @@ export function drawRound1(teamIds: readonly TeamId[], rng?: Rng, format?: Forma
 export function validateResult(match: Match, order: TeamId[], format?: Format): TeamId[];
 /** Null when nothing can be created yet (or the season is done). */
 export function nextRound(matches: readonly Match[], rng?: Rng, format?: Format): NextRound | null;
+export interface SeriesRow {
+  team: TeamId;
+  /** 2/1/0 per game over the first three games. */
+  points: number;
+  wins: number;
+}
+export interface SeriesStandings {
+  /** Best first, ties broken as the format does. */
+  table: SeriesRow[];
+  /** The two finalists once the series is decided, else null. */
+  qualified: [TeamId, TeamId] | null;
+  /** True after three games end in a three-way tie with no fourth game played yet. */
+  needsTiebreak: boolean;
+}
+/** Standings of a `threeqc` round 1 Quick Cash series. */
+export function seriesStandings(matches: readonly Match[]): SeriesStandings;
 export function champion(matches: readonly Match[], format?: Format): TeamId | null;
